@@ -42,8 +42,9 @@ DEFERRED_STATES    = ["Later"]
 DEV_CLOSED_STATES  = ["Resolved", "Won't Fix", "Invalid", "Duplicate"]   # pending QA verification
 QA_VERIFIED_STATES = ["Done"]                                            # fully closed
 
-SEVERITY_ORDER = {"2 - Critical":0, "3 - Major":1, "4 - Normal":2, "5 - Minor":3, "7 - Enhancement":4}
+SEVERITY_ORDER = {"1 - Blocker":0, "2 - Critical":1, "3 - Major":2, "4 - Normal":3, "5 - Minor":4, "7 - Enhancement":5}
 SEVERITY_STYLE = {
+    "1 - Blocker":    {"color":"#991b1b","label":"Blocker"},
     "2 - Critical":   {"color":"#f87171","label":"Critical"},
     "3 - Major":      {"color":"#fb923c","label":"Major"},
     "4 - Normal":     {"color":"#60a5fa","label":"Normal"},
@@ -51,6 +52,8 @@ SEVERITY_STYLE = {
     "7 - Enhancement":{"color":"#c084fc","label":"Enhancement"},
     "_unknown":       {"color":"#64748b","label":"Unspecified"},
 }
+HIGH_SEVERITY = ("1 - Blocker", "2 - Critical", "3 - Major")   # release-blocking tiers
+URGENT_SEVERITY = ("1 - Blocker", "2 - Critical")              # tiers subject to aging escalation
 
 # Bug Type is tag-based per team confirmation
 FUNCTIONAL_TAG = "Functional_Bug"
@@ -263,8 +266,8 @@ def is_regression_task(tags, wi_type, tag_prefix):
 # ─────────────────────────────────────────────────────────────────
 def compute_team_health(bugs, tasks):
     open_bugs = [b for b in bugs if b["bucket"]=="open"]
-    crit_major_open = [b for b in open_bugs if b["sev_key"] in ("2 - Critical","3 - Major")]
-    crit_open = [b for b in open_bugs if b["sev_key"]=="2 - Critical"]
+    crit_major_open = [b for b in open_bugs if b["sev_key"] in HIGH_SEVERITY]
+    crit_open = [b for b in open_bugs if b["sev_key"] in URGENT_SEVERITY]
     pending_qa = [b for b in bugs if b["bucket"]=="pending_qa"]
     verified   = [b for b in bugs if b["bucket"]=="verified_closed"]
     deferred   = [b for b in bugs if b["bucket"]=="deferred"]
@@ -273,9 +276,10 @@ def compute_team_health(bugs, tasks):
     task_done  = sum(1 for t in tasks if t["state"] in QA_VERIFIED_STATES or t["state"]=="Done")
     task_pct   = round(task_done/task_total*100) if task_total else 0
 
+    blocker_open = [b for b in open_bugs if b["sev_key"]=="1 - Blocker"]
     aging_critical = sum(1 for b in crit_open if (b.get("age_days") or 0) > 2)
 
-    if len(crit_major_open) >= 3 or aging_critical > 0:
+    if len(blocker_open) >= 1 or len(crit_major_open) >= 3 or aging_critical > 0:
         health = "not_ready"
     elif len(crit_major_open) >= 1 or task_pct < 70:
         health = "at_risk"
@@ -287,6 +291,7 @@ def compute_team_health(bugs, tasks):
     return {
         "health": health,
         "total_bugs": len(bugs), "open_bugs": len(open_bugs),
+        "blocker_open": len(blocker_open),
         "crit_major_open": len(crit_major_open), "crit_open": len(crit_open),
         "aging_critical": aging_critical,
         "pending_qa": len(pending_qa), "verified_closed": len(verified), "deferred": len(deferred),
@@ -361,7 +366,7 @@ def gen_demo():
              "eHRM","Beacon","Widgets"]
     states_open=["New","In Progress","QA Ready"]
     states_devclosed=["Resolved","Won't Fix","Invalid","Duplicate"]
-    sev_weights=[("2 - Critical",0.04),("3 - Major",0.14),("4 - Normal",0.55),("5 - Minor",0.20),("7 - Enhancement",0.07)]
+    sev_weights=[("1 - Blocker",0.01),("2 - Critical",0.04),("3 - Major",0.13),("4 - Normal",0.55),("5 - Minor",0.20),("7 - Enhancement",0.07)]
     def wsev():
         r=random(); c=0
         for s,w in sev_weights:
@@ -589,7 +594,7 @@ def render_dashboard(all_data):
     dl_color = "#f87171" if days_left<=3 else "#fbbf24" if days_left<=7 else "#34d399"
 
     open_bugs=[b for b in all_bugs if b["bucket"]=="open"]
-    crit_major_open=[b for b in open_bugs if b["sev_key"] in ("2 - Critical","3 - Major")]
+    crit_major_open=[b for b in open_bugs if b["sev_key"] in HIGH_SEVERITY]
     pending_qa=[b for b in all_bugs if b["bucket"]=="pending_qa"]
     verified=[b for b in all_bugs if b["bucket"]=="verified_closed"]
     deferred=[b for b in all_bugs if b["bucket"]=="deferred"]
@@ -631,7 +636,7 @@ def render_dashboard(all_data):
 
     # ── KPI row — every metric is clickable, shows the underlying items with direct DevOps links ──
     kpi_sets={
-        "crit_major": ("🔴 Critical/Major Open", len(crit_major_open), crit_major_open, "bugs"),
+        "crit_major": ("🔴 Blocker/Critical/Major Open", len(crit_major_open), crit_major_open, "bugs"),
         "open_all":   ("🐞 Total Open Bugs", len(open_bugs), open_bugs, "bugs"),
         "pending_qa": ("🕵️ Pending QA Verification", len(pending_qa), pending_qa, "bugs"),
         "verified":   ("✅ Verified Closed", len(verified), verified, "bugs"),
@@ -767,7 +772,7 @@ def render_dashboard(all_data):
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                             key="dl_reg",width='stretch')
 
-    tabs=st.tabs([f"🔴 Critical/Major Open ({len(crit_major_open)})",
+    tabs=st.tabs([f"🔴 Blocker/Critical/Major ({len(crit_major_open)})",
                   f"🐞 All Open Bugs ({len(open_bugs)})",
                   f"🕵️ Pending QA Verification ({len(pending_qa)})",
                   f"📦 Deferred ({len(deferred)})",

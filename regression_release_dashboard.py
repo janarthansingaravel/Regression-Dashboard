@@ -250,10 +250,13 @@ def bug_type_from_tags(tags):
     if has_tag(tags, UI_TAG): return "UI"
     return "Unclassified"
 
-def is_regression_task(tags, wi_type, tag_prefix):
-    if wi_type != "Task": return False
+def has_regression_tag(tags, tag_prefix):
     if not tags: return False
     return any(t.strip().lower().startswith(tag_prefix.lower()) for t in str(tags).split(";"))
+
+def is_regression_task(tags, wi_type, tag_prefix):
+    if wi_type != "Task": return False
+    return has_regression_tag(tags, tag_prefix)
 
 # ─────────────────────────────────────────────────────────────────
 # HEALTH / READINESS
@@ -320,7 +323,7 @@ def load_team(org, proj, pat, team, module_field, tag_prefix):
         resolved=pd_(f.get("Microsoft.VSTS.Common.ResolvedDate"))
         closed=pd_(f.get("Microsoft.VSTS.Common.ClosedDate"))
         state=f.get("System.State","")
-        if wt=="Bug":
+        if wt=="Bug" and has_regression_tag(tags, tag_prefix):
             sev_key_raw=f.get("Microsoft.VSTS.Common.Severity","_unknown")
             tier,sev_key=severity_tier(sev_key_raw)
             bugs.append({

@@ -479,7 +479,7 @@ def render_burn_chart(all_bugs, window_start, window_end):
                        font=dict(color="#cbd5e1"),
                        legend=dict(orientation="h",yanchor="bottom",y=1.02,xanchor="left",x=0),
                        xaxis=dict(gridcolor="#1e293b"),yaxis=dict(gridcolor="#1e293b",title="Bugs"))
-    st.plotly_chart(fig,use_container_width=True)
+    st.plotly_chart(fig,width='stretch')
 
 def bugs_to_df(items):
     rows=[{"ID":b["id"],"Title":(b["title"][:70]+"…") if len(b["title"])>70 else b["title"],
@@ -498,13 +498,13 @@ def tasks_to_df(items):
 def render_bugs_table(items, height=380, key=None):
     if not items:
         st.success("✅ No items in this category"); return
-    st.dataframe(bugs_to_df(items),use_container_width=True,hide_index=True,height=height,key=key,
+    st.dataframe(bugs_to_df(items),width='stretch',hide_index=True,height=height,key=key,
                  column_config={"DevOps Link":st.column_config.LinkColumn("DevOps Link",display_text="Open in DevOps ↗")})
 
 def render_tasks_table(items, height=380, key=None):
     if not items:
         st.info("No items in this category"); return
-    st.dataframe(tasks_to_df(items),use_container_width=True,hide_index=True,height=height,key=key,
+    st.dataframe(tasks_to_df(items),width='stretch',hide_index=True,height=height,key=key,
                  column_config={"DevOps Link":st.column_config.LinkColumn("DevOps Link",display_text="Open in DevOps ↗")})
 
 def render_readiness_gauge(score, key):
@@ -519,7 +519,7 @@ def render_readiness_gauge(score, key):
                         {"range":[80,100],"color":"rgba(52,211,153,0.18)"}]}))
     fig.update_layout(height=150,margin=dict(l=15,r=15,t=15,b=5),
                        paper_bgcolor="rgba(0,0,0,0)",font=dict(color="#e2e8f0"))
-    st.plotly_chart(fig,use_container_width=True,key=key)
+    st.plotly_chart(fig,width='stretch',key=key)
 
 # ─────────────────────────────────────────────────────────────────
 # SIDEBAR
@@ -534,15 +534,15 @@ def render_sidebar():
             org =st.text_input("Organisation URL",value=st.session_state.get("org_url","https://dev.azure.com/YOUR_ORG"))
             proj=st.text_input("Project Name",value=st.session_state.get("project","HRM"))
             pat =st.text_input("Personal Access Token",value=st.session_state.get("pat",""),type="password")
-            if st.button("🔄 Load Live",use_container_width=True):
+            if st.button("🔄 Load Live",width='stretch'):
                 if org and proj and pat:
                     st.session_state.update({"org_url":org,"project":proj,"pat":pat,"use_demo":False,"loaded":False})
                     st.cache_data.clear(); st.rerun()
                 else: st.error("Fill all fields")
-        if st.button("🧪 Demo Data",use_container_width=True):
+        if st.button("🧪 Demo Data",width='stretch'):
             st.session_state.update({"use_demo":True,"loaded":False}); st.rerun()
         if st.session_state.get("loaded"):
-            if st.button("🔃 Refresh",use_container_width=True):
+            if st.button("🔃 Refresh",width='stretch'):
                 st.cache_data.clear(); st.session_state["loaded"]=False; st.rerun()
 
         st.markdown("---")
@@ -562,7 +562,7 @@ def render_sidebar():
                     if flds:
                         rows=[{"Display Name":f.get("name"),"Reference Name":f.get("referenceName")} for f in flds
                               if search.lower() in (f.get("name") or "").lower()]
-                        st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True,height=250)
+                        st.dataframe(pd.DataFrame(rows),width='stretch',hide_index=True,height=250)
                     else:
                         st.warning("No fields returned — check your connection.")
                 else:
@@ -639,7 +639,7 @@ def render_dashboard(all_data):
     for col,(key,(label,val,_,_)) in zip(m_cols,kpi_sets.items()):
         with col:
             st.metric(label, val)
-            if st.button("View items ↗", key=f"kpi_{key}", use_container_width=True):
+            if st.button("View items ↗", key=f"kpi_{key}", width='stretch'):
                 st.session_state["quick_filter"] = None if st.session_state.get("quick_filter")==key else key
 
     qf=st.session_state.get("quick_filter")
@@ -669,10 +669,9 @@ def render_dashboard(all_data):
             fig=go.Figure(go.Pie(labels=labels,values=list(sev_counts.values()),hole=0.6,
                                   marker=dict(colors=colors),textfont=dict(color="#0b1120",size=12)))
             fig.update_layout(height=320,margin=dict(l=10,r=10,t=10,b=10),showlegend=True,
-                               paper_bgcolor="rgba(0,0,0,0)",font=dict(color="#cbd5e1"),
-                               annotation=None)
+                               paper_bgcolor="rgba(0,0,0,0)",font=dict(color="#cbd5e1"))
             fig.add_annotation(text=f"<b>{len(open_bugs)}</b><br>open",showarrow=False,font=dict(size=16,color="#f1f5f9"))
-            sev_event=st.plotly_chart(fig,use_container_width=True,on_select="rerun",key="sev_donut")
+            sev_event=st.plotly_chart(fig,width='stretch',on_select="rerun",key="sev_donut")
             if sev_event and sev_event.get("selection") and sev_event["selection"].get("points"):
                 pts=sev_event["selection"]["points"]
                 if pts:
@@ -698,7 +697,7 @@ def render_dashboard(all_data):
                            plot_bgcolor="rgba(0,0,0,0)",paper_bgcolor="rgba(0,0,0,0)",
                            font=dict(color="#cbd5e1"),xaxis=dict(gridcolor="#1e293b"),
                            yaxis=dict(autorange="reversed"))
-        mod_event=st.plotly_chart(fig,use_container_width=True,on_select="rerun",key="mod_bar")
+        mod_event=st.plotly_chart(fig,width='stretch',on_select="rerun",key="mod_bar")
         if mod_event and mod_event.get("selection") and mod_event["selection"].get("points"):
             pts=mod_event["selection"]["points"]
             if pts:
@@ -751,7 +750,7 @@ def render_dashboard(all_data):
                            plot_bgcolor="rgba(0,0,0,0)",paper_bgcolor="rgba(0,0,0,0)",font=dict(color="#cbd5e1"),
                            xaxis=dict(gridcolor="#1e293b",title="Hours"),yaxis=dict(autorange="reversed"),
                            legend=dict(orientation="h",yanchor="bottom",y=1.02,xanchor="left",x=0))
-        st.plotly_chart(fig,use_container_width=True)
+        st.plotly_chart(fig,width='stretch')
 
     st.markdown("---")
 
@@ -763,7 +762,7 @@ def render_dashboard(all_data):
         buf=build_excel(all_data)
         st.download_button("📥 Excel",data=buf,file_name=f"regression_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx",
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            key="dl_reg",use_container_width=True)
+                            key="dl_reg",width='stretch')
 
     tabs=st.tabs([f"🔴 Critical/Major Open ({len(crit_major_open)})",
                   f"🐞 All Open Bugs ({len(open_bugs)})",
@@ -812,7 +811,7 @@ def main():
                 'or use the sidebar to connect manually.</div></div>',unsafe_allow_html=True)
             _,cc,_=st.columns([3,2,3])
             with cc:
-                if st.button("🧪 Load Demo Data",use_container_width=True):
+                if st.button("🧪 Load Demo Data",width='stretch'):
                     st.session_state.update({"use_demo":True,"loaded":False}); st.rerun()
             return
 
